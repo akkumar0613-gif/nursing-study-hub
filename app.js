@@ -1,32 +1,74 @@
 (function () {
   "use strict";
 
-  const DATA = window.NURSING_ANATOMY_DATA;
-  const STORAGE_KEY = "nurseprep_anatomy_v1";
+  const SUBJECTS = window.NURSING_SUBJECTS || [];
+  const CONTENT = window.NURSING_CONTENT || {};
+  const STORAGE_KEY = "nurseprep_hub_v2";
+  const LEGACY_ANATOMY_KEY = "nurseprep_anatomy_v1";
 
-  const defaultState = {
-    darkMode: false,
-    revisedNotes: [],
-    bookmarkedNotes: [],
-    bookmarkedMcqs: [],
-    bestScore: 0
-  };
+  function createEmptySubjectProgress() {
+    return {
+      revisedNotes: [],
+      bookmarkedNotes: [],
+      bookmarkedMcqs: [],
+      bestScore: 0
+    };
+  }
+
+  function createDefaultState() {
+    const subjectsProgress = {};
+    SUBJECTS.forEach((s) => {
+      subjectsProgress[s.id] = createEmptySubjectProgress();
+    });
+    return {
+      darkMode: false,
+      activeSubjectId: "anatomy",
+      subjects: subjectsProgress
+    };
+  }
 
   function loadState() {
+    const base = createDefaultState();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return { ...defaultState };
-      const parsed = JSON.parse(raw);
-      return {
-        darkMode: Boolean(parsed.darkMode),
-        revisedNotes: Array.isArray(parsed.revisedNotes) ? parsed.revisedNotes : [],
-        bookmarkedNotes: Array.isArray(parsed.bookmarkedNotes) ? parsed.bookmarkedNotes : [],
-        bookmarkedMcqs: Array.isArray(parsed.bookmarkedMcqs) ? parsed.bookmarkedMcqs : [],
-        bestScore: Number(parsed.bestScore) || 0
-      };
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        base.darkMode = Boolean(parsed.darkMode);
+        if (parsed.activeSubjectId && CONTENT[parsed.activeSubjectId]) {
+          base.activeSubjectId = parsed.activeSubjectId;
+        }
+        if (parsed.subjects && typeof parsed.subjects === "object") {
+          SUBJECTS.forEach((s) => {
+            const sub = parsed.subjects[s.id];
+            if (sub) {
+              base.subjects[s.id] = {
+                revisedNotes: Array.isArray(sub.revisedNotes) ? sub.revisedNotes : [],
+                bookmarkedNotes: Array.isArray(sub.bookmarkedNotes) ? sub.bookmarkedNotes : [],
+                bookmarkedMcqs: Array.isArray(sub.bookmarkedMcqs) ? sub.bookmarkedMcqs : [],
+                bestScore: Number(sub.bestScore) || 0
+              };
+            }
+          });
+        }
+        return base;
+      }
+
+      // Migrate legacy Anatomy v1 progress if present
+      const legacyRaw = localStorage.getItem(LEGACY_ANATOMY_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw);
+        base.darkMode = Boolean(legacy.darkMode);
+        base.subjects.anatomy = {
+          revisedNotes: Array.isArray(legacy.revisedNotes) ? legacy.revisedNotes : [],
+          bookmarkedNotes: Array.isArray(legacy.bookmarkedNotes) ? legacy.bookmarkedNotes : [],
+          bookmarkedMcqs: Array.isArray(legacy.bookmarkedMcqs) ? legacy.bookmarkedMcqs : [],
+          bestScore: Number(legacy.bestScore) || 0
+        };
+      }
     } catch (_) {
-      return { ...defaultState };
+      // Ignore storage errors in restricted webviews
     }
+    return base;
   }
 
   function saveState() {
@@ -38,27 +80,53 @@
   }
 
   let state = loadState();
+  let currentViewId = "homeView";
 
   // Notes UI state
   let currentNoteFilter = "all";
   let noteSearchQuery = "";
-  let openNoteIds = new Set([DATA.notes[0].id]);
+  let openNoteIds = new Set();
   let allExpanded = false;
 
   // Quiz runtime state
   let quiz = {
     active: false,
     finished: false,
-    mode: "practice", // "practice" | "exam"
+    mode: "practice",
     currentIndex: 0,
-    answers: {}, // { [mcqId]: selectedIndex }
+    answers: {},
     reviewWrongOnly: false
   };
+
+  function getSubjectMeta(id) {
+    return SUBJECTS.find((s) => s.id === id) || SUBJECTS[0];
+  }
+
+  function getSubjectData(id) {
+    return CONTENT[id] || { notes: [], mcqs: [] };
+  }
+
+  function getSubjectProgress(id) {
+    if (!state.subjects[id]) {
+      state.subjects[id] = createEmptySubjectProgress();
+    }
+    return state.subjects[id];
+  }
+
+  function openFirstNoteForActiveSubject() {
+    const notes = getSubjectData(state.activeSubjectId).notes;
+    openNoteIds = new Set(notes.length > 0 ? [notes[0].id] : []);
+    allExpanded = false;
+    el.toggleExpandAllBtn.textContent = "Expand All";
+  }
 
   // DOM References
   const el = {
     themeToggle: document.getElementById("themeToggle"),
     themeIcon: document.getElementById("themeIcon"),
+    headerSubjectTag: document.getElementById("headerSubjectTag"),
+    statLabelNotes: document.getElementById("statLabelNotes"),
+    statLabelQuiz: document.getElementById("statLabelQuiz"),
     notesProgressText: document.getElementById("notesProgressText"),
     quizBestText: document.getElementById("quizBestText"),
     savedCountText: document.getElementById("savedCountText"),
@@ -66,6 +134,10 @@
     navBtns: document.querySelectorAll(".nav-btn"),
     views: document.querySelectorAll(".view-panel"),
 
+    subjectsGrid: document.getElementById("subjectsGrid"),
+
+    notesBackHomeBtn: document.getElementById("notesBackHomeBtn"),
+    notesSubjectPills: document.getElementById("notesSubjectPills"),
     notesSearch: document.getElementById("notesSearch"),
     clearSearchBtn: document.getElementById("clearSearchBtn"),
     filterRow: document.getElementById("notesFilterRow"),
@@ -74,6 +146,11 @@
     notesContainer: document.getElementById("notesContainer"),
     notesEmptyState: document.getElementById("notesEmptyState"),
 
+    quizSubjectSwitchBar: document.getElementById("quizSubjectSwitchBar"),
+    quizBackHomeBtn: document.getElementById("quizBackHomeBtn"),
+    quizSubjectPills: document.getElementById("quizSubjectPills"),
+    quizSubjectBadge: document.getElementById("quizSubjectBadge"),
+    quizIntroTitle: document.getElementById("quizIntroTitle"),
     quizIntroCard: document.getElementById("quizIntroCard"),
     startQuizBtn: document.getElementById("startQuizBtn"),
     quizRunner: document.getElementById("quizRunner"),
@@ -103,6 +180,7 @@
     resultHeading: document.getElementById("resultHeading"),
     resultSubtext: document.getElementById("resultSubtext"),
     finalScoreNum: document.getElementById("finalScoreNum"),
+    finalTotalNum: document.getElementById("finalTotalNum"),
     finalPercentBadge: document.getElementById("finalPercentBadge"),
     resCorrectCount: document.getElementById("resCorrectCount"),
     resWrongCount: document.getElementById("resWrongCount"),
@@ -137,31 +215,191 @@
   }
 
   function updateHeaderStats() {
-    el.notesProgressText.textContent = `${state.revisedNotes.length} / ${DATA.notes.length}`;
-    el.quizBestText.textContent = `${state.bestScore} / ${DATA.mcqs.length}`;
-    const totalSaved = state.bookmarkedNotes.length + state.bookmarkedMcqs.length;
-    el.savedCountText.textContent = String(totalSaved);
+    const totalSavedAll = SUBJECTS.reduce((acc, s) => {
+      const p = getSubjectProgress(s.id);
+      return acc + p.bookmarkedNotes.length + p.bookmarkedMcqs.length;
+    }, 0);
+
+    if (currentViewId === "homeView" || currentViewId === "savedView") {
+      const readySubjects = SUBJECTS.filter((s) => s.ready);
+      const totalNotes = readySubjects.reduce((acc, s) => acc + getSubjectData(s.id).notes.length, 0);
+      const totalRevised = readySubjects.reduce((acc, s) => acc + getSubjectProgress(s.id).revisedNotes.length, 0);
+      const totalMcqs = readySubjects.reduce((acc, s) => acc + getSubjectData(s.id).mcqs.length, 0);
+      const totalBest = readySubjects.reduce((acc, s) => acc + getSubjectProgress(s.id).bestScore, 0);
+
+      el.headerSubjectTag.textContent = currentViewId === "homeView" ? "5 Subjects" : "Saved";
+      el.statLabelNotes.textContent = "Total Revised";
+      el.statLabelQuiz.textContent = "Total Best";
+      el.notesProgressText.textContent = `${totalRevised} / ${totalNotes}`;
+      el.quizBestText.textContent = `${totalBest} / ${totalMcqs}`;
+      el.savedCountText.textContent = String(totalSavedAll);
+      return;
+    }
+
+    const meta = getSubjectMeta(state.activeSubjectId);
+    const data = getSubjectData(state.activeSubjectId);
+    const prog = getSubjectProgress(state.activeSubjectId);
+
+    el.headerSubjectTag.textContent = meta.title;
+    el.statLabelNotes.textContent = "Notes Revised";
+    el.statLabelQuiz.textContent = "Quiz Best";
+    el.notesProgressText.textContent = `${prog.revisedNotes.length} / ${data.notes.length}`;
+    el.quizBestText.textContent = `${prog.bestScore} / ${data.mcqs.length}`;
+    el.savedCountText.textContent = String(totalSavedAll);
+  }
+
+  function selectSubject(subjectId, resetQuizToIntro = true) {
+    const meta = getSubjectMeta(subjectId);
+    if (!meta || !meta.ready) {
+      showToast(`${meta ? meta.title : "Yeh subject"} jald hi add kiya jayega!`);
+      return false;
+    }
+    if (state.activeSubjectId !== subjectId) {
+      state.activeSubjectId = subjectId;
+      saveState();
+      noteSearchQuery = "";
+      el.notesSearch.value = "";
+      el.clearSearchBtn.classList.add("hidden");
+      currentNoteFilter = "all";
+      el.filterRow.querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("active", c.dataset.filter === "all");
+      });
+      openFirstNoteForActiveSubject();
+    }
+    if (resetQuizToIntro) {
+      quiz.active = false;
+      quiz.finished = false;
+      el.quizRunner.classList.add("hidden");
+      el.quizResultView.classList.add("hidden");
+      el.quizIntroCard.classList.remove("hidden");
+      el.quizSubjectSwitchBar.classList.remove("hidden");
+    }
+    renderSubjectPills();
+    updateQuizIntroMeta();
+    renderNotes();
+    updateHeaderStats();
+    return true;
   }
 
   function switchTab(targetViewId) {
+    currentViewId = targetViewId;
     el.navBtns.forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.target === targetViewId);
     });
     el.views.forEach((panel) => {
       panel.classList.toggle("active", panel.id === targetViewId);
     });
-    if (targetViewId === "savedView") {
+
+    if (targetViewId === "homeView") {
+      renderHomeView();
+    } else if (targetViewId === "notesView") {
+      renderSubjectPills();
+      renderNotes();
+    } else if (targetViewId === "quizView") {
+      renderSubjectPills();
+      updateQuizIntroMeta();
+    } else if (targetViewId === "savedView") {
       renderSavedView();
     }
+
+    updateHeaderStats();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ---------------- HOME VIEW ----------------
+  function renderHomeView() {
+    el.subjectsGrid.innerHTML = "";
+
+    SUBJECTS.forEach((sub) => {
+      const data = getSubjectData(sub.id);
+      const prog = getSubjectProgress(sub.id);
+
+      const card = document.createElement("article");
+      card.className = `subject-card${sub.ready ? "" : " coming-soon"}`;
+
+      const statusHtml = sub.ready
+        ? `<span class="status-badge ready">Ready • ${data.notes.length} Notes / ${data.mcqs.length} MCQs</span>`
+        : `<span class="status-badge soon">Coming Soon</span>`;
+
+      const metaHtml = sub.ready
+        ? `<div class="subject-meta-row">
+             <span>Revised: <strong>${prog.revisedNotes.length}/${data.notes.length}</strong></span>
+             <span>Best Quiz: <strong>${prog.bestScore}/${data.mcqs.length}</strong></span>
+           </div>`
+        : `<div class="subject-meta-row">
+             <span>Is subject ke notes aur MCQs agle update me aayenge.</span>
+           </div>`;
+
+      const actionsHtml = sub.ready
+        ? `<div class="subject-actions">
+             <button class="secondary-btn open-notes-btn" type="button">📖 Short Notes</button>
+             <button class="primary-btn open-quiz-btn" type="button">📝 ${data.mcqs.length} MCQ Quiz</button>
+           </div>`
+        : `<div class="subject-actions">
+             <button class="secondary-btn soon-btn" type="button">⏳ Jaldi Aayega</button>
+           </div>`;
+
+      card.innerHTML = `
+        <div class="subject-card-head">
+          <div class="subject-id-row">
+            <div class="subject-emoji-box">${sub.emoji}</div>
+            <div>
+              <h3 class="subject-name">${sub.title}</h3>
+              <p class="subject-hindi">${sub.hindiTitle}</p>
+            </div>
+          </div>
+          ${statusHtml}
+        </div>
+        <p class="subject-desc">${sub.description}</p>
+        ${metaHtml}
+        ${actionsHtml}
+      `;
+
+      if (sub.ready) {
+        card.querySelector(".open-notes-btn").addEventListener("click", () => {
+          selectSubject(sub.id, true);
+          switchTab("notesView");
+        });
+        card.querySelector(".open-quiz-btn").addEventListener("click", () => {
+          selectSubject(sub.id, true);
+          switchTab("quizView");
+        });
+      } else {
+        card.querySelector(".soon-btn").addEventListener("click", () => {
+          showToast(`${sub.title} content jald hi add hoga!`);
+        });
+      }
+
+      el.subjectsGrid.appendChild(card);
+    });
+  }
+
+  function renderSubjectPills() {
+    const readySubjects = SUBJECTS.filter((s) => s.ready);
+    [el.notesSubjectPills, el.quizSubjectPills].forEach((container) => {
+      container.innerHTML = "";
+      readySubjects.forEach((sub) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `subject-pill-btn${sub.id === state.activeSubjectId ? " active" : ""}`;
+        btn.textContent = `${sub.emoji} ${sub.title}`;
+        btn.addEventListener("click", () => {
+          selectSubject(sub.id, true);
+        });
+        container.appendChild(btn);
+      });
+    });
   }
 
   // ---------------- NOTES RENDERING ----------------
   function getFilteredNotes() {
+    const notes = getSubjectData(state.activeSubjectId).notes;
+    const prog = getSubjectProgress(state.activeSubjectId);
     const q = noteSearchQuery.trim().toLowerCase();
-    return DATA.notes.filter((note) => {
-      const isRevised = state.revisedNotes.includes(note.id);
-      const isBookmarked = state.bookmarkedNotes.includes(note.id);
+
+    return notes.filter((note) => {
+      const isRevised = prog.revisedNotes.includes(note.id);
+      const isBookmarked = prog.bookmarkedNotes.includes(note.id);
 
       if (currentNoteFilter === "revised" && !isRevised) return false;
       if (currentNoteFilter === "unrevised" && isRevised) return false;
@@ -184,9 +422,12 @@
   }
 
   function renderNotes() {
+    const allNotes = getSubjectData(state.activeSubjectId).notes;
+    const prog = getSubjectProgress(state.activeSubjectId);
     const list = getFilteredNotes();
+
     el.notesContainer.innerHTML = "";
-    el.notesResultCount.textContent = `Showing ${list.length} of ${DATA.notes.length} topics`;
+    el.notesResultCount.textContent = `Showing ${list.length} of ${allNotes.length} topics`;
 
     if (list.length === 0) {
       el.notesEmptyState.classList.remove("hidden");
@@ -195,8 +436,8 @@
     el.notesEmptyState.classList.add("hidden");
 
     list.forEach((note) => {
-      const isRevised = state.revisedNotes.includes(note.id);
-      const isBookmarked = state.bookmarkedNotes.includes(note.id);
+      const isRevised = prog.revisedNotes.includes(note.id);
+      const isBookmarked = prog.bookmarkedNotes.includes(note.id);
       const isOpen = openNoteIds.has(note.id);
 
       const card = document.createElement("article");
@@ -232,8 +473,7 @@
         </div>
       `;
 
-      const headerBtn = card.querySelector(".note-header");
-      headerBtn.addEventListener("click", () => {
+      card.querySelector(".note-header").addEventListener("click", () => {
         if (openNoteIds.has(note.id)) {
           openNoteIds.delete(note.id);
         } else {
@@ -243,24 +483,25 @@
       });
 
       card.querySelector(".revise-btn").addEventListener("click", () => {
-        toggleNoteRevised(note.id);
+        toggleNoteRevised(state.activeSubjectId, note.id);
       });
 
       card.querySelector(".bookmark-btn").addEventListener("click", () => {
-        toggleNoteBookmark(note.id);
+        toggleNoteBookmark(state.activeSubjectId, note.id);
       });
 
       el.notesContainer.appendChild(card);
     });
   }
 
-  function toggleNoteRevised(noteId) {
-    const idx = state.revisedNotes.indexOf(noteId);
+  function toggleNoteRevised(subjectId, noteId) {
+    const prog = getSubjectProgress(subjectId);
+    const idx = prog.revisedNotes.indexOf(noteId);
     if (idx === -1) {
-      state.revisedNotes.push(noteId);
+      prog.revisedNotes.push(noteId);
       showToast("Topic marked as Revised ✓");
     } else {
-      state.revisedNotes.splice(idx, 1);
+      prog.revisedNotes.splice(idx, 1);
       showToast("Removed from Revised");
     }
     saveState();
@@ -268,13 +509,14 @@
     renderNotes();
   }
 
-  function toggleNoteBookmark(noteId) {
-    const idx = state.bookmarkedNotes.indexOf(noteId);
+  function toggleNoteBookmark(subjectId, noteId) {
+    const prog = getSubjectProgress(subjectId);
+    const idx = prog.bookmarkedNotes.indexOf(noteId);
     if (idx === -1) {
-      state.bookmarkedNotes.push(noteId);
+      prog.bookmarkedNotes.push(noteId);
       showToast("Note saved to Bookmarks ★");
     } else {
-      state.bookmarkedNotes.splice(idx, 1);
+      prog.bookmarkedNotes.splice(idx, 1);
       showToast("Note removed from Bookmarks");
     }
     saveState();
@@ -283,7 +525,20 @@
   }
 
   // ---------------- QUIZ LOGIC ----------------
+  function updateQuizIntroMeta() {
+    const meta = getSubjectMeta(state.activeSubjectId);
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+    el.quizSubjectBadge.textContent = `${meta.title} • ${mcqs.length} MCQs`;
+    el.quizIntroTitle.textContent = `${meta.title} Practice Quiz`;
+    el.startQuizBtn.textContent = `Start ${mcqs.length} MCQ Quiz →`;
+  }
+
   function startQuiz() {
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+    if (mcqs.length === 0) {
+      showToast("Is subject ke MCQs abhi available nahi hain.");
+      return;
+    }
     const selectedMode = document.querySelector('input[name="quizMode"]:checked').value;
     quiz = {
       active: true,
@@ -293,6 +548,7 @@
       answers: {},
       reviewWrongOnly: false
     };
+    el.quizSubjectSwitchBar.classList.add("hidden");
     el.quizIntroCard.classList.add("hidden");
     el.quizResultView.classList.add("hidden");
     el.quizRunner.classList.remove("hidden");
@@ -301,10 +557,11 @@
   }
 
   function calculateQuizCounts() {
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
     let correct = 0;
     let wrong = 0;
     let skipped = 0;
-    DATA.mcqs.forEach((q) => {
+    mcqs.forEach((q) => {
       const ans = quiz.answers[q.id];
       if (ans === undefined) {
         skipped++;
@@ -318,8 +575,9 @@
   }
 
   function renderQuizDots() {
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
     el.questionDots.innerHTML = "";
-    DATA.mcqs.forEach((q, idx) => {
+    mcqs.forEach((q, idx) => {
       const dot = document.createElement("button");
       dot.type = "button";
       dot.className = "q-dot";
@@ -350,8 +608,10 @@
   }
 
   function renderQuizQuestion() {
-    const q = DATA.mcqs[quiz.currentIndex];
-    const total = DATA.mcqs.length;
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+    const prog = getSubjectProgress(state.activeSubjectId);
+    const q = mcqs[quiz.currentIndex];
+    const total = mcqs.length;
     const selected = quiz.answers[q.id];
     const hasAnswered = selected !== undefined;
 
@@ -359,7 +619,7 @@
     el.quizModeBadge.textContent = quiz.mode === "practice" ? "Study Mode" : "Exam Mode";
     el.quizProgressBar.style.width = `${((quiz.currentIndex + 1) / total) * 100}%`;
 
-    const isSaved = state.bookmarkedMcqs.includes(q.id);
+    const isSaved = prog.bookmarkedMcqs.includes(q.id);
     el.bookmarkQuestionBtn.classList.toggle("saved", isSaved);
     el.bookmarkQuestionIcon.textContent = isSaved ? "★" : "☆";
 
@@ -432,20 +692,26 @@
     quiz.active = false;
     quiz.finished = true;
 
+    const meta = getSubjectMeta(state.activeSubjectId);
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+    const prog = getSubjectProgress(state.activeSubjectId);
+
     const { correct, wrong, skipped } = calculateQuizCounts();
-    const total = DATA.mcqs.length;
+    const total = mcqs.length;
     const percent = Math.round((correct / total) * 100);
 
-    if (correct > state.bestScore) {
-      state.bestScore = correct;
+    if (correct > prog.bestScore) {
+      prog.bestScore = correct;
       saveState();
       updateHeaderStats();
     }
 
     el.quizRunner.classList.add("hidden");
+    el.quizSubjectSwitchBar.classList.remove("hidden");
     el.quizResultView.classList.remove("hidden");
 
     el.finalScoreNum.textContent = String(correct);
+    el.finalTotalNum.textContent = `/${total}`;
     el.finalPercentBadge.textContent = `${percent}%`;
     el.resCorrectCount.textContent = String(correct);
     el.resWrongCount.textContent = String(wrong);
@@ -454,7 +720,7 @@
     if (percent >= 80) {
       el.resultBadgeEmoji.textContent = "🏆";
       el.resultHeading.textContent = "Shandaar Performance!";
-      el.resultSubtext.textContent = "Aapki Anatomy preparation bahut strong hai.";
+      el.resultSubtext.textContent = `Aapki ${meta.title} preparation bahut strong hai.`;
     } else if (percent >= 50) {
       el.resultBadgeEmoji.textContent = "👍";
       el.resultHeading.textContent = "Acchi Koshish!";
@@ -462,7 +728,7 @@
     } else {
       el.resultBadgeEmoji.textContent = "📚";
       el.resultHeading.textContent = "Revision Zaroori Hai";
-      el.resultSubtext.textContent = "Pehle Short Notes padhein, phir quiz dubara attempt karein.";
+      el.resultSubtext.textContent = `Pehle ${meta.title} Short Notes padhein, phir quiz dubara attempt karein.`;
     }
 
     el.reviewWrongBtn.classList.toggle("hidden", wrong === 0);
@@ -473,10 +739,11 @@
   }
 
   function renderQuizReview() {
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
     const letters = ["A", "B", "C", "D"];
     el.quizReviewList.innerHTML = "";
 
-    const items = DATA.mcqs.filter((q) => {
+    const items = mcqs.filter((q) => {
       if (!quiz.reviewWrongOnly) return true;
       const ans = quiz.answers[q.id];
       return ans !== undefined && ans !== q.correctIndex;
@@ -516,21 +783,24 @@
     });
   }
 
-  function toggleMcqBookmark(mcqId) {
-    const idx = state.bookmarkedMcqs.indexOf(mcqId);
+  function toggleMcqBookmark(subjectId, mcqId) {
+    const prog = getSubjectProgress(subjectId);
+    const idx = prog.bookmarkedMcqs.indexOf(mcqId);
     if (idx === -1) {
-      state.bookmarkedMcqs.push(mcqId);
+      prog.bookmarkedMcqs.push(mcqId);
       showToast("Question saved ★");
     } else {
-      state.bookmarkedMcqs.splice(idx, 1);
+      prog.bookmarkedMcqs.splice(idx, 1);
       showToast("Question removed from Saved");
     }
     saveState();
     updateHeaderStats();
-    if (quiz.active) {
-      const currentQ = DATA.mcqs[quiz.currentIndex];
+
+    if (quiz.active && subjectId === state.activeSubjectId) {
+      const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+      const currentQ = mcqs[quiz.currentIndex];
       if (currentQ && currentQ.id === mcqId) {
-        const isSaved = state.bookmarkedMcqs.includes(mcqId);
+        const isSaved = prog.bookmarkedMcqs.includes(mcqId);
         el.bookmarkQuestionBtn.classList.toggle("saved", isSaved);
         el.bookmarkQuestionIcon.textContent = isSaved ? "★" : "☆";
       }
@@ -539,20 +809,39 @@
 
   // ---------------- SAVED VIEW ----------------
   function renderSavedView() {
-    const savedNotes = DATA.notes.filter((n) => state.bookmarkedNotes.includes(n.id));
-    el.savedNotesList.innerHTML = "";
+    const savedNotesEntries = [];
+    const savedMcqsEntries = [];
 
-    if (savedNotes.length === 0) {
+    SUBJECTS.forEach((sub) => {
+      const data = getSubjectData(sub.id);
+      const prog = getSubjectProgress(sub.id);
+
+      data.notes.forEach((note) => {
+        if (prog.bookmarkedNotes.includes(note.id)) {
+          savedNotesEntries.push({ sub, note });
+        }
+      });
+
+      data.mcqs.forEach((mcq) => {
+        if (prog.bookmarkedMcqs.includes(mcq.id)) {
+          savedMcqsEntries.push({ sub, mcq });
+        }
+      });
+    });
+
+    el.savedNotesList.innerHTML = "";
+    if (savedNotesEntries.length === 0) {
       el.savedNotesList.innerHTML = `
         <div class="empty-state">
-          <p class="empty-desc">Abhi koi Anatomy note save nahi kiya gaya hai. Notes me "☆ Save Note" dabayein.</p>
+          <p class="empty-desc">Abhi koi note save nahi kiya gaya hai. Notes me "☆ Save Note" dabayein.</p>
         </div>
       `;
     } else {
-      savedNotes.forEach((note) => {
+      savedNotesEntries.forEach(({ sub, note }) => {
         const div = document.createElement("div");
         div.className = "card";
         div.innerHTML = `
+          <span class="saved-subject-tag">${sub.emoji} ${sub.title}</span>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong>${note.emoji} ${note.title}</strong>
             <button class="small-btn remove-note-btn" type="button">Remove</button>
@@ -561,29 +850,27 @@
           <button class="text-btn open-in-notes-btn" type="button" style="padding-left:0;">Open Full Note →</button>
         `;
         div.querySelector(".remove-note-btn").addEventListener("click", () => {
-          toggleNoteBookmark(note.id);
+          toggleNoteBookmark(sub.id, note.id);
           renderSavedView();
         });
         div.querySelector(".open-in-notes-btn").addEventListener("click", () => {
+          selectSubject(sub.id, true);
           openNoteIds.add(note.id);
           currentNoteFilter = "all";
           noteSearchQuery = "";
           el.notesSearch.value = "";
           el.clearSearchBtn.classList.add("hidden");
-          document.querySelectorAll("#notesFilterRow .chip").forEach((c) => {
+          el.filterRow.querySelectorAll(".chip").forEach((c) => {
             c.classList.toggle("active", c.dataset.filter === "all");
           });
-          renderNotes();
           switchTab("notesView");
         });
         el.savedNotesList.appendChild(div);
       });
     }
 
-    const savedMcqs = DATA.mcqs.filter((q) => state.bookmarkedMcqs.includes(q.id));
     el.savedMcqsList.innerHTML = "";
-
-    if (savedMcqs.length === 0) {
+    if (savedMcqsEntries.length === 0) {
       el.savedMcqsList.innerHTML = `
         <div class="empty-state">
           <p class="empty-desc">Abhi koi MCQ save nahi kiya gaya hai. Quiz ke dauran "☆ Save" par tap karein.</p>
@@ -591,22 +878,23 @@
       `;
     } else {
       const letters = ["A", "B", "C", "D"];
-      savedMcqs.forEach((q) => {
+      savedMcqsEntries.forEach(({ sub, mcq }) => {
         const div = document.createElement("div");
         div.className = "card";
         div.innerHTML = `
+          <span class="saved-subject-tag">${sub.emoji} ${sub.title}</span>
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <strong style="font-size:0.92rem;">Q${q.id}. ${q.question}</strong>
+            <strong style="font-size:0.92rem;">Q${mcq.id}. ${mcq.question}</strong>
             <button class="small-btn remove-mcq-btn" type="button">Remove</button>
           </div>
-          <p class="muted-text" style="margin:4px 0 8px;">${q.hint}</p>
+          <p class="muted-text" style="margin:4px 0 8px;">${mcq.hint}</p>
           <div class="review-exp">
-            <strong>Answer:</strong> ${letters[q.correctIndex]}. ${q.options[q.correctIndex]}<br/>
-            <span>${q.explanation}</span>
+            <strong>Answer:</strong> ${letters[mcq.correctIndex]}. ${mcq.options[mcq.correctIndex]}<br/>
+            <span>${mcq.explanation}</span>
           </div>
         `;
         div.querySelector(".remove-mcq-btn").addEventListener("click", () => {
-          toggleMcqBookmark(q.id);
+          toggleMcqBookmark(sub.id, mcq.id);
           renderSavedView();
         });
         el.savedMcqsList.appendChild(div);
@@ -624,6 +912,9 @@
   el.navBtns.forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.target));
   });
+
+  el.notesBackHomeBtn.addEventListener("click", () => switchTab("homeView"));
+  el.quizBackHomeBtn.addEventListener("click", () => switchTab("homeView"));
 
   el.notesSearch.addEventListener("input", (e) => {
     noteSearchQuery = e.target.value;
@@ -648,9 +939,10 @@
   });
 
   el.toggleExpandAllBtn.addEventListener("click", () => {
+    const notes = getSubjectData(state.activeSubjectId).notes;
     allExpanded = !allExpanded;
     if (allExpanded) {
-      DATA.notes.forEach((n) => openNoteIds.add(n.id));
+      notes.forEach((n) => openNoteIds.add(n.id));
       el.toggleExpandAllBtn.textContent = "Collapse All";
     } else {
       openNoteIds.clear();
@@ -662,8 +954,9 @@
   el.startQuizBtn.addEventListener("click", startQuiz);
 
   el.bookmarkQuestionBtn.addEventListener("click", () => {
-    const currentQ = DATA.mcqs[quiz.currentIndex];
-    if (currentQ) toggleMcqBookmark(currentQ.id);
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+    const currentQ = mcqs[quiz.currentIndex];
+    if (currentQ) toggleMcqBookmark(state.activeSubjectId, currentQ.id);
   });
 
   el.quitQuizBtn.addEventListener("click", () => {
@@ -679,6 +972,7 @@
     el.exitConfirmBanner.classList.add("hidden");
     el.quizRunner.classList.add("hidden");
     el.quizIntroCard.classList.remove("hidden");
+    el.quizSubjectSwitchBar.classList.remove("hidden");
   });
 
   el.prevQBtn.addEventListener("click", () => {
@@ -689,7 +983,8 @@
   });
 
   el.nextQBtn.addEventListener("click", () => {
-    if (quiz.currentIndex < DATA.mcqs.length - 1) {
+    const mcqs = getSubjectData(state.activeSubjectId).mcqs;
+    if (quiz.currentIndex < mcqs.length - 1) {
       quiz.currentIndex++;
       renderQuizQuestion();
     } else {
@@ -728,10 +1023,14 @@
 
   el.confirmResetYes.addEventListener("click", () => {
     const keepDark = state.darkMode;
-    state = { ...defaultState, darkMode: keepDark };
+    const keepSub = state.activeSubjectId;
+    state = createDefaultState();
+    state.darkMode = keepDark;
+    state.activeSubjectId = keepSub;
     saveState();
     el.resetConfirmBanner.classList.add("hidden");
     updateHeaderStats();
+    renderHomeView();
     renderNotes();
     renderSavedView();
     showToast("All progress reset");
@@ -739,6 +1038,10 @@
 
   // Init
   applyTheme();
-  updateHeaderStats();
+  openFirstNoteForActiveSubject();
+  renderHomeView();
+  renderSubjectPills();
+  updateQuizIntroMeta();
   renderNotes();
+  updateHeaderStats();
 })();

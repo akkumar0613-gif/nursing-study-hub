@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NursePrep — Anatomy Notes &amp; 20 MCQ Quiz (Hindi-English)</title>
+  <title>NursePrep — Nursing Study Hub (Hindi-English)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <div class="brand-info">
           <div class="brand-badge" aria-hidden="true">🩺</div>
           <div>
-            <h1 class="brand-title">NursePrep <span class="tag-pill">Anatomy</span></h1>
+            <h1 class="brand-title">NursePrep <span id="headerSubjectTag" class="tag-pill">All Subjects</span></h1>
             <p class="brand-subtitle">Hindi-English Nursing Study Hub (NORCET • GNM • B.Sc)</p>
           </div>
         </div>
@@ -26,12 +26,12 @@
       <!-- Progress Strip -->
       <div class="progress-strip">
         <div class="progress-stat">
-          <span class="stat-label">Notes Revised</span>
-          <strong id="notesProgressText" class="stat-value">0 / 9</strong>
+          <span id="statLabelNotes" class="stat-label">Notes Revised</span>
+          <strong id="notesProgressText" class="stat-value">0 / 18</strong>
         </div>
         <div class="progress-divider"></div>
         <div class="progress-stat">
-          <span class="stat-label">Quiz Best</span>
+          <span id="statLabelQuiz" class="stat-label">Quiz Best</span>
           <strong id="quizBestText" class="stat-value">0 / 20</strong>
         </div>
         <div class="progress-divider"></div>
@@ -44,28 +44,51 @@
 
     <!-- Main Content -->
     <main class="main-content">
+      <!-- HOME VIEW -->
+      <section id="homeView" class="view-panel active" aria-labelledby="tabHome">
+        <div class="card home-hero-card">
+          <div class="home-hero-top">
+            <div>
+              <span class="pill-teal">B.Sc • GNM • NORCET</span>
+              <h2>Nursing Subjects</h2>
+            </div>
+            <span class="hero-emoji" aria-hidden="true">📚</span>
+          </div>
+          <p class="intro-desc" style="margin-bottom:0;">
+            Subject chunein aur Hindi-English short notes ke saath 20 MCQ quiz practice karein.
+          </p>
+        </div>
+
+        <div id="subjectsGrid" class="subjects-grid"></div>
+      </section>
+
       <!-- NOTES VIEW -->
-      <section id="notesView" class="view-panel active" aria-labelledby="tabNotes">
+      <section id="notesView" class="view-panel" aria-labelledby="tabNotes">
+        <div class="subject-switch-bar">
+          <button id="notesBackHomeBtn" class="mini-back-btn" type="button">← Home</button>
+          <div id="notesSubjectPills" class="subject-pills"></div>
+        </div>
+
         <div class="search-box">
           <span class="search-icon" aria-hidden="true">🔍</span>
           <input
             id="notesSearch"
             type="search"
-            placeholder="Topic search karein... (e.g. Heart, Femur, Nephron)"
+            placeholder="Topic search karein..."
             autocomplete="off"
           />
           <button id="clearSearchBtn" class="clear-btn hidden" type="button" aria-label="Clear search">✕</button>
         </div>
 
         <div class="filter-row" id="notesFilterRow">
-          <button class="chip active" data-filter="all" type="button">All (9)</button>
+          <button class="chip active" data-filter="all" type="button">All</button>
           <button class="chip" data-filter="unrevised" type="button">Pending</button>
           <button class="chip" data-filter="revised" type="button">Revised ✓</button>
           <button class="chip" data-filter="bookmarked" type="button">Saved ★</button>
         </div>
 
         <div class="notes-actions-bar">
-          <span id="notesResultCount" class="muted-text">Showing 9 topics</span>
+          <span id="notesResultCount" class="muted-text">Showing 0 topics</span>
           <button id="toggleExpandAllBtn" class="text-btn" type="button">Expand All</button>
         </div>
 
@@ -79,13 +102,18 @@
 
       <!-- QUIZ VIEW -->
       <section id="quizView" class="view-panel" aria-labelledby="tabQuiz">
+        <div id="quizSubjectSwitchBar" class="subject-switch-bar">
+          <button id="quizBackHomeBtn" class="mini-back-btn" type="button">← Home</button>
+          <div id="quizSubjectPills" class="subject-pills"></div>
+        </div>
+
         <!-- Quiz Start / Mode Banner -->
         <div id="quizIntroCard" class="card quiz-intro-card">
           <div class="quiz-intro-header">
-            <span class="pill-teal">20 High-Yield MCQs</span>
+            <span id="quizSubjectBadge" class="pill-teal">Anatomy • 20 MCQs</span>
             <span class="pill-outline">Hindi-English Explanation</span>
           </div>
-          <h2>Anatomy Practice Quiz</h2>
+          <h2 id="quizIntroTitle">Anatomy Practice Quiz</h2>
           <p class="intro-desc">
             Har question ke saath detail Hindi-English explanation milegi taaki concepts exam ke liye pakke ho jayein.
           </p>
@@ -137,7 +165,7 @@
           <!-- Question Card -->
           <article class="card question-card">
             <div class="q-topic-row">
-              <span id="qSystemTag" class="q-system-tag">Skeletal System</span>
+              <span id="qSystemTag" class="q-system-tag">System</span>
               <span id="qLiveScore" class="q-live-score">Score: 0</span>
             </div>
             <h3 id="questionText" class="question-text"></h3>
@@ -179,7 +207,7 @@
 
             <div class="score-ring-wrap">
               <div class="score-big">
-                <span id="finalScoreNum">0</span><small>/20</small>
+                <span id="finalScoreNum">0</span><small id="finalTotalNum">/20</small>
               </div>
               <div id="finalPercentBadge" class="percent-pill">0%</div>
             </div>
@@ -206,8 +234,8 @@
           </div>
 
           <div class="review-header-row">
-            <h3>Detailed Review (सभी 20 सवाल और व्याख्या)</h3>
-            <button id="showAllReviewBtn" class="text-btn hidden" type="button">Show All 20</button>
+            <h3>Detailed Review (सभी सवाल और व्याख्या)</h3>
+            <button id="showAllReviewBtn" class="text-btn hidden" type="button">Show All</button>
           </div>
           <div id="quizReviewList" class="review-list"></div>
         </div>
@@ -217,7 +245,7 @@
       <section id="savedView" class="view-panel" aria-labelledby="tabSaved">
         <div class="card saved-summary-card">
           <h2>⭐ Saved Items &amp; Revision</h2>
-          <p class="muted-text">Aapke bookmarked Anatomy notes aur important MCQs yahan milenge.</p>
+          <p class="muted-text">Sabhi subjects ke bookmarked notes aur important MCQs yahan milenge.</p>
           <div class="reset-row">
             <button id="askResetBtn" class="small-btn danger-outline-btn" type="button">Reset All Progress</button>
           </div>
@@ -240,13 +268,17 @@
 
     <!-- Bottom Mobile Navigation -->
     <nav class="bottom-nav" aria-label="Primary Navigation">
-      <button id="tabNotes" class="nav-btn active" data-target="notesView" type="button">
+      <button id="tabHome" class="nav-btn active" data-target="homeView" type="button">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Home</span>
+      </button>
+      <button id="tabNotes" class="nav-btn" data-target="notesView" type="button">
         <span class="nav-icon">📖</span>
         <span class="nav-label">Short Notes</span>
       </button>
       <button id="tabQuiz" class="nav-btn" data-target="quizView" type="button">
         <span class="nav-icon">📝</span>
-        <span class="nav-label">20 MCQ Quiz</span>
+        <span class="nav-label">MCQ Quiz</span>
       </button>
       <button id="tabSaved" class="nav-btn" data-target="savedView" type="button">
         <span class="nav-icon">⭐</span>
@@ -258,7 +290,13 @@
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>
 
-  <script defer src="data.js"></script>
+  <!-- Separate data file per subject -->
+  <script defer src="data/subjects.js"></script>
+  <script defer src="data/anatomy.js"></script>
+  <script defer src="data/physiology.js"></script>
+  <script defer src="data/fundamentals.js"></script>
+  <script defer src="data/microbiology.js"></script>
+  <script defer src="data/pathology.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>
