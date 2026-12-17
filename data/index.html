@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NursePrep — Nursing Study Hub (Hindi-English)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand-row">
+        <div class="brand-info">
+          <div class="brand-badge" aria-hidden="true">🩺</div>
+          <div>
+            <h1 class="brand-title">NursePrep <span id="headerSubjectTag" class="tag-pill">All Subjects</span></h1>
+            <p class="brand-subtitle">Hindi-English Nursing Study Hub (NORCET • GNM • B.Sc)</p>
+          </div>
+        </div>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Dark Mode" title="Dark / Light Mode">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+
+      <!-- Progress Strip -->
+      <div class="progress-strip">
+        <div class="progress-stat">
+          <span id="statLabelNotes" class="stat-label">Notes Revised</span>
+          <strong id="notesProgressText" class="stat-value">0 / 18</strong>
+        </div>
+        <div class="progress-divider"></div>
+        <div class="progress-stat">
+          <span id="statLabelQuiz" class="stat-label">Quiz Best</span>
+          <strong id="quizBestText" class="stat-value">0 / 20</strong>
+        </div>
+        <div class="progress-divider"></div>
+        <div class="progress-stat">
+          <span class="stat-label">Saved</span>
+          <strong id="savedCountText" class="stat-value">0</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- HOME VIEW -->
+      <section id="homeView" class="view-panel active" aria-labelledby="tabHome">
+        <div class="card home-hero-card">
+          <div class="home-hero-top">
+            <div>
+              <span class="pill-teal">B.Sc • GNM • NORCET</span>
+              <h2>Nursing Subjects</h2>
+            </div>
+            <span class="hero-emoji" aria-hidden="true">📚</span>
+          </div>
+          <p class="intro-desc" style="margin-bottom:0;">
+            Subject chunein aur Hindi-English short notes ke saath 20 MCQ quiz practice karein.
+          </p>
+        </div>
+
+        <div id="subjectsGrid" class="subjects-grid"></div>
+      </section>
+
+      <!-- NOTES VIEW -->
+      <section id="notesView" class="view-panel" aria-labelledby="tabNotes">
+        <div class="subject-switch-bar">
+          <button id="notesBackHomeBtn" class="mini-back-btn" type="button">← Home</button>
+          <div id="notesSubjectPills" class="subject-pills"></div>
+        </div>
+
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input
+            id="notesSearch"
+            type="search"
+            placeholder="Topic search karein..."
+            autocomplete="off"
+          />
+          <button id="clearSearchBtn" class="clear-btn hidden" type="button" aria-label="Clear search">✕</button>
+        </div>
+
+        <div class="filter-row" id="notesFilterRow">
+          <button class="chip active" data-filter="all" type="button">All</button>
+          <button class="chip" data-filter="unrevised" type="button">Pending</button>
+          <button class="chip" data-filter="revised" type="button">Revised ✓</button>
+          <button class="chip" data-filter="bookmarked" type="button">Saved ★</button>
+        </div>
+
+        <div class="notes-actions-bar">
+          <span id="notesResultCount" class="muted-text">Showing 0 topics</span>
+          <button id="toggleExpandAllBtn" class="text-btn" type="button">Expand All</button>
+        </div>
+
+        <div id="notesContainer" class="notes-list"></div>
+        <div id="notesEmptyState" class="empty-state hidden">
+          <p class="empty-emoji">📘</p>
+          <p class="empty-title">Koi topic nahi mila</p>
+          <p class="empty-desc">Search word ya filter change karke dekhein.</p>
+        </div>
+      </section>
+
+      <!-- QUIZ VIEW -->
+      <section id="quizView" class="view-panel" aria-labelledby="tabQuiz">
+        <div id="quizSubjectSwitchBar" class="subject-switch-bar">
+          <button id="quizBackHomeBtn" class="mini-back-btn" type="button">← Home</button>
+          <div id="quizSubjectPills" class="subject-pills"></div>
+        </div>
+
+        <!-- Quiz Start / Mode Banner -->
+        <div id="quizIntroCard" class="card quiz-intro-card">
+          <div class="quiz-intro-header">
+            <span id="quizSubjectBadge" class="pill-teal">Anatomy • 20 MCQs</span>
+            <span class="pill-outline">Hindi-English Explanation</span>
+          </div>
+          <h2 id="quizIntroTitle">Anatomy Practice Quiz</h2>
+          <p class="intro-desc">
+            Har question ke saath detail Hindi-English explanation milegi taaki concepts exam ke liye pakke ho jayein.
+          </p>
+
+          <div class="mode-selector">
+            <label class="mode-option">
+              <input type="radio" name="quizMode" value="practice" checked />
+              <div class="mode-card">
+                <strong>📖 Study Mode (Instant Answer)</strong>
+                <span>Option select karte hi sahi jawab aur explanation dikhega.</span>
+              </div>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="quizMode" value="exam" />
+              <div class="mode-card">
+                <strong>⏱️ Exam Mode (Final Result)</strong>
+                <span>Pehle sabhi 20 questions solve karein, end me score aur review dekhein.</span>
+              </div>
+            </label>
+          </div>
+
+          <button id="startQuizBtn" class="primary-btn full-width" type="button">
+            Start 20 MCQ Quiz →
+          </button>
+        </div>
+
+        <!-- Active Quiz Runner -->
+        <div id="quizRunner" class="hidden">
+          <div class="quiz-top-bar">
+            <div class="quiz-progress-meta">
+              <span id="questionCounter" class="q-counter">Q 1 / 20</span>
+              <span id="quizModeBadge" class="mode-badge">Study Mode</span>
+            </div>
+            <div class="quiz-mini-actions">
+              <button id="bookmarkQuestionBtn" class="icon-pill-btn" type="button" title="Save Question">
+                <span id="bookmarkQuestionIcon">☆</span> Save
+              </button>
+              <button id="quitQuizBtn" class="text-btn danger-text" type="button">Exit</button>
+            </div>
+          </div>
+
+          <div class="linear-progress-track">
+            <div id="quizProgressBar" class="linear-progress-fill" style="width: 5%"></div>
+          </div>
+
+          <!-- Question Palette Dots -->
+          <div id="questionDots" class="question-dots" aria-label="Question navigator"></div>
+
+          <!-- Question Card -->
+          <article class="card question-card">
+            <div class="q-topic-row">
+              <span id="qSystemTag" class="q-system-tag">System</span>
+              <span id="qLiveScore" class="q-live-score">Score: 0</span>
+            </div>
+            <h3 id="questionText" class="question-text"></h3>
+            <p id="questionHint" class="question-hinglish-sub"></p>
+
+            <div id="optionsContainer" class="options-list"></div>
+
+            <!-- Inline Explanation Box -->
+            <div id="explanationBox" class="explanation-box hidden">
+              <div id="explanationVerdict" class="verdict-banner"></div>
+              <div class="explanation-body">
+                <strong>💡 Explanation (व्याख्या):</strong>
+                <p id="explanationText"></p>
+              </div>
+            </div>
+
+            <!-- Confirm Exit Banner (no window.confirm) -->
+            <div id="exitConfirmBanner" class="confirm-banner hidden">
+              <span>Quiz beech me chhodna chahte hain?</span>
+              <div class="confirm-actions">
+                <button id="confirmExitYes" class="small-btn danger-btn" type="button">Haan, Exit</button>
+                <button id="confirmExitNo" class="small-btn" type="button">Continue</button>
+              </div>
+            </div>
+          </article>
+
+          <div class="quiz-nav-footer">
+            <button id="prevQBtn" class="secondary-btn" type="button">← Prev</button>
+            <button id="nextQBtn" class="primary-btn" type="button">Next →</button>
+          </div>
+        </div>
+
+        <!-- Quiz Result Summary -->
+        <div id="quizResultView" class="hidden">
+          <div class="card result-hero-card">
+            <div id="resultBadgeEmoji" class="result-emoji">🎯</div>
+            <h2 id="resultHeading">Quiz Complete!</h2>
+            <p id="resultSubtext" class="muted-text"></p>
+
+            <div class="score-ring-wrap">
+              <div class="score-big">
+                <span id="finalScoreNum">0</span><small id="finalTotalNum">/20</small>
+              </div>
+              <div id="finalPercentBadge" class="percent-pill">0%</div>
+            </div>
+
+            <div class="result-stats-grid">
+              <div class="res-stat correct-stat">
+                <span>Correct</span>
+                <strong id="resCorrectCount">0</strong>
+              </div>
+              <div class="res-stat wrong-stat">
+                <span>Wrong</span>
+                <strong id="resWrongCount">0</strong>
+              </div>
+              <div class="res-stat skip-stat">
+                <span>Skipped</span>
+                <strong id="resSkipCount">0</strong>
+              </div>
+            </div>
+
+            <div class="result-actions">
+              <button id="retakeQuizBtn" class="primary-btn" type="button">🔄 Retake Quiz</button>
+              <button id="reviewWrongBtn" class="secondary-btn" type="button">Review Wrong Only</button>
+            </div>
+          </div>
+
+          <div class="review-header-row">
+            <h3>Detailed Review (सभी सवाल और व्याख्या)</h3>
+            <button id="showAllReviewBtn" class="text-btn hidden" type="button">Show All</button>
+          </div>
+          <div id="quizReviewList" class="review-list"></div>
+        </div>
+      </section>
+
+      <!-- SAVED / PROGRESS VIEW -->
+      <section id="savedView" class="view-panel" aria-labelledby="tabSaved">
+        <div class="card saved-summary-card">
+          <h2>⭐ Saved Items &amp; Revision</h2>
+          <p class="muted-text">Sabhi subjects ke bookmarked notes aur important MCQs yahan milenge.</p>
+          <div class="reset-row">
+            <button id="askResetBtn" class="small-btn danger-outline-btn" type="button">Reset All Progress</button>
+          </div>
+          <div id="resetConfirmBanner" class="confirm-banner hidden">
+            <span>Saara revision progress aur saved items clear karein?</span>
+            <div class="confirm-actions">
+              <button id="confirmResetYes" class="small-btn danger-btn" type="button">Yes, Reset</button>
+              <button id="confirmResetNo" class="small-btn" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-subhead">📘 Bookmarked Notes</h3>
+        <div id="savedNotesList" class="saved-stack"></div>
+
+        <h3 class="section-subhead">❓ Bookmarked MCQs</h3>
+        <div id="savedMcqsList" class="saved-stack"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Mobile Navigation -->
+    <nav class="bottom-nav" aria-label="Primary Navigation">
+      <button id="tabHome" class="nav-btn active" data-target="homeView" type="button">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">Home</span>
+      </button>
+      <button id="tabNotes" class="nav-btn" data-target="notesView" type="button">
+        <span class="nav-icon">📖</span>
+        <span class="nav-label">Short Notes</span>
+      </button>
+      <button id="tabQuiz" class="nav-btn" data-target="quizView" type="button">
+        <span class="nav-icon">📝</span>
+        <span class="nav-label">MCQ Quiz</span>
+      </button>
+      <button id="tabSaved" class="nav-btn" data-target="savedView" type="button">
+        <span class="nav-icon">⭐</span>
+        <span class="nav-label">Saved</span>
+      </button>
+    </nav>
+
+    <!-- In-page Toast -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- Separate data file per subject -->
+  <script defer src="data/subjects.js"></script>
+  <script defer src="data/anatomy.js"></script>
+  <script defer src="data/physiology.js"></script>
+  <script defer src="data/fundamentals.js"></script>
+  <script defer src="data/microbiology.js"></script>
+  <script defer src="data/pathology.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
