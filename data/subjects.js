@@ -16,6 +16,14 @@ window.NURSING_SUBJECTS = [
     ready: true
   },
   {
+    id: "ahn",
+    title: "Adult Health Nursing (AHN)",
+    hindiTitle: "वयस्क स्वास्थ्य नर्सिंग (Med-Surg)",
+    emoji: "🩺",
+    description: "Medical-surgical disorders, emergency care, burns, shock, chest tube aur 20 MCQs.",
+    ready: true
+  },
+  {
     id: "fundamentals",
     title: "Fundamentals of Nursing",
     hindiTitle: "नर्सिंग के मूल सिद्धांत",
