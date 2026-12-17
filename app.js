@@ -227,7 +227,7 @@
       const totalMcqs = readySubjects.reduce((acc, s) => acc + getSubjectData(s.id).mcqs.length, 0);
       const totalBest = readySubjects.reduce((acc, s) => acc + getSubjectProgress(s.id).bestScore, 0);
 
-      el.headerSubjectTag.textContent = currentViewId === "homeView" ? "5 Subjects" : "Saved";
+      el.headerSubjectTag.textContent = currentViewId === "homeView" ? `${SUBJECTS.length} Subjects` : "Saved";
       el.statLabelNotes.textContent = "Total Revised";
       el.statLabelQuiz.textContent = "Total Best";
       el.notesProgressText.textContent = `${totalRevised} / ${totalNotes}`;
