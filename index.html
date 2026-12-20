@@ -9,6 +9,16 @@
   <link rel="canonical" href="https://akkumar0613-gif.github.io/nursing-study-hub/" />
   <title>Nursing Study Hub | B.Sc Nursing Notes &amp; MCQs (NORCET, GNM)</title>
 
+  <!-- PWA / Install on phone -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="application-name" content="Nursing Study Hub" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="NS Hub" />
+
   <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Nursing Study Hub" />
@@ -355,5 +365,12 @@
   <script defer src="data/research.js"></script>
   <script defer src="data/internship.js"></script>
   <script defer src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>
