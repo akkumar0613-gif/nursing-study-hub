@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://akkumar0613-gif.github.io/nursing-study-hub/sitemap.xml
